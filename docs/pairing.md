@@ -63,7 +63,7 @@ The daemon does the work, over the relay connection it already holds. `cpart inv
  contact.accepted ◄─────────────────────────────────────────────
 ```
 
-**The key exchange is CPace** ([draft-irtf-cfrg-cpace-21](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/)), the balanced PAKE the CFRG selected, with the ristretto255 group and SHA-512, in initiator-responder mode. The inviter is the initiator. Group arithmetic, the ristretto255 encoding and the element derivation come from [@noble/curves](https://github.com/paulmillr/noble-curves) 2.4.0, which has had outside audits. `packages/protocol/src/pake.ts` is the whole CPace layer, and `packages/protocol/test/pake.test.ts` checks it against every test vector the draft publishes for this suite and for its string functions (Appendix A and B.3), byte for byte, including the invalid points that must abort a run.
+**The key exchange is CPace** ([draft-irtf-cfrg-cpace-21](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/)), the balanced PAKE the CFRG selected, with the ristretto255 group and SHA-512, in initiator-responder mode. The inviter is the initiator. Group arithmetic, the ristretto255 encoding and the element derivation come from [@noble/curves](https://github.com/paulmillr/noble-curves) 2.5.0, which has had outside audits. `packages/protocol/src/pake.ts` is the whole CPace layer, and `packages/protocol/test/pake.test.ts` checks it against every test vector the draft publishes for this suite and for its string functions (Appendix A and B.3), byte for byte, including the invalid points that must abort a run.
 
 **What each input is:**
 
