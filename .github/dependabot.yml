@@ -20,6 +20,10 @@ updates:
       include: scope
     cooldown:
       default-days: 3
+    ignore:
+      # Node 24 is the supported runtime, so its types stay on 24.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       deps:
         patterns: ["*"]
