@@ -568,6 +568,14 @@ function urlPassword(value: string): string | null {
   return pw;
 }
 
+function decodedPart(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 // The parts of a URL that look like keys: a password, a path segment, a query value.
 function urlKeys(value: string): string[] {
   const out: string[] = [];
@@ -577,13 +585,7 @@ function urlKeys(value: string): string[] {
   if (user && tokenLike(user)) out.push(user);
   const rest = value.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, "");
   for (const part of rest.split(/[/?&=#]+/)) {
-    let plain = part;
-    try {
-      plain = decodeURIComponent(part);
-    } catch {
-      // not percent-encoded
-    }
-    for (const p of new Set([part, plain])) if (tokenLike(p)) out.push(p);
+    for (const p of new Set([part, decodedPart(part)])) if (tokenLike(p)) out.push(p);
   }
   return out;
 }
@@ -730,24 +732,46 @@ const words = (v: string): boolean => /^[a-z]+(?:[-_.][a-z]+)*$/i.test(v) && v.s
 const NOT_CONFIG_DIR = /^(?:tests?|__tests__|spec|specs|fixtures?|testdata|test-data|__fixtures__|__mocks__|mocks?|e2e|examples?|samples?|results?|snapshots?|__snapshots__|docs?)$/i;
 const NOT_CONFIG_FILE = /^(?:package(?:-lock)?\.json|tsconfig.*\.json|jsconfig\.json|composer\.lock|.*\.lock|pnpm-lock\.yaml|yarn\.lock|.*\.schema\.json|.*\.min\.json)$/i;
 
+function readJsonValues(text: string, add: (key: string, value: string) => void): boolean {
+  const pending: object[] = [];
+  try {
+    const root: unknown = JSON.parse(text);
+    if (root && typeof root === "object") pending.push(root);
+  } catch {
+    return false;
+  }
+  for (const item of pending) {
+    for (const [key, value] of Object.entries(item)) {
+      if (typeof value === "string" || typeof value === "number") add(key, String(value));
+      else if (value && typeof value === "object") pending.push(value);
+    }
+  }
+  return true;
+}
+
 function configValues(file: string): Exact[] {
   const text = readSmall(file);
   if (text === null || text.length > MAX_CONFIG) return [];
   const out: Exact[] = [];
   let n = 0;
+  const add = (key: string, v: string): void => {
+    if (n >= MAX_CONFIG_VALUES) return;
+    const name = key.split(/[.:/]/).pop()!;
+    if (!SECRET_NAME.test(name) || NOT_SECRET_NAME.test(name) || !configSecret(v)) return;
+    out.push(...exact(v, "config-value", `config:${file}:${name}`));
+    n++;
+  };
+  if (/\.json$/i.test(file) && readJsonValues(text, add)) return out;
   for (const raw of text.split(/\r?\n/)) {
     if (n >= MAX_CONFIG_VALUES) break;
     // key: value, key = value, "key": "value", <key>value</key>
     const m = /^\s*(?:-\s+)?["']?([A-Za-z_][\w.\-/:@]*?)["']?\s*[:=]\s*(.+?)\s*,?\s*$/.exec(raw) ?? /^\s*<([A-Za-z_][\w.-]*)>([^<]+)<\/\1>\s*$/.exec(raw);
     if (!m) continue;
-    const name = m[1]!.split(/[.:/]/).pop()!;
     let v = m[2]!.trim();
     const q = v[0];
     if ((q === '"' || q === "'") && v.indexOf(q, 1) > 0) v = v.slice(1, v.indexOf(q, 1));
     else v = v.replace(/\s+#.*$/, "");
-    if (!SECRET_NAME.test(name) || NOT_SECRET_NAME.test(name) || !configSecret(v)) continue;
-    out.push(...exact(v, "config-value", `config:${file}:${name}`));
-    n++;
+    add(m[1]!, v);
   }
   return out;
 }
@@ -769,13 +793,17 @@ function homeValues(home: string | undefined): { files: string[]; exact: Exact[]
     const add = (v: string): void => {
       if (worthMatching(v, true)) out.push(...exact(v, "config-value", rule));
     };
+    if (rel === ".docker/config.json" && readJsonValues(text, (key, v) => {
+      if (SECRET_NAME.test(key)) add(v);
+    })) continue;
     if (rel === ".netrc") for (const m of text.matchAll(/\bpassword\s+(\S+)/g)) add(m[1]!);
     else if (rel === ".pgpass") for (const line of text.split(/\r?\n/)) add(line.split(":").slice(4).join(":"));
-    else if (rel === ".git-credentials") for (const m of text.matchAll(/:\/\/[^:/\s]*:([^@\s]+)@/g)) add(decodeURIComponent(m[1]!));
+    else if (rel === ".git-credentials") for (const m of text.matchAll(/:\/\/[^:/\s]*:([^@\s]+)@/g)) add(decodedPart(m[1]!));
     else
       for (const line of text.split(/\r?\n/)) {
-        const m = /^\s*["']?([^\s=:"'[]+)["']?\s*[=:]\s*["']?([^"'\s,]+)/.exec(line);
-        if (m && SECRET_NAME.test(m[1]!)) add(m[2]!);
+        const entry = rel === ".npmrc" ? line.replace(/^\s*\/\/[^\s=]+:/, "") : line;
+        const m = /^\s*["']?([^\s=:"'[]+)["']?\s*[=:]\s*["']?([^"'\s,]+)/.exec(entry);
+        if (m && SECRET_NAME.test(m[1]!) && !(rel === ".npmrc" && /^\$\{[\w-]+\}$/.test(m[2]!))) add(m[2]!);
       }
   }
   return { files, exact: out };

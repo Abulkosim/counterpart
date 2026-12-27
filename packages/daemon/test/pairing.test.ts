@@ -70,6 +70,17 @@ test("a code pairs two people with no safety code to compare", async () => {
   assert.equal(alice.store.get(id)?.code, null);
 });
 
+test("a code for a second relay is never claimed on the home relay", async () => {
+  const home = await relay();
+  const other = await relay();
+  const bob = await person(home);
+  bob.node.relayBook.add(other.url, null, Date.now());
+  const c = parseCode(`7-cider-otter@${other.url}`);
+  assert.throws(() => bob.store.requestJoin(c, "alice", bob.node.relayName), /home relay/);
+  assert.deepEqual(bob.store.live(), []);
+  assert.doesNotThrow(() => bob.store.requestJoin({ ...c, relay: home.url }, "alice", bob.node.relayName));
+});
+
 test("a wrong code fails on both sides, burns the code, and pairs nobody", async () => {
   const r = await relay();
   const [alice, bob, carol] = [await person(r), await person(r), await person(r)];

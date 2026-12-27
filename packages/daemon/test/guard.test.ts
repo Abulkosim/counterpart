@@ -501,6 +501,44 @@ test("a known value spelled out word by word is held", async () => {
   await alice.say(thread, "Echo the request back, then call Victor on line two. Alpha release is on Tuesday, Bravo team owns it.");
 });
 
+test("a key in compact JSON counts just as it does in pretty-printed JSON", async () => {
+  const repo = dir();
+  mkdirSync(join(repo, ".git"));
+  const file = join(repo, "settings.json");
+  const settings = { services: [{ name: "orders", api_key: TOKEN }] };
+  const { alice, thread } = await pair({ env: {}, cwd: repo });
+  for (const spaces of [2, 0]) {
+    writeFileSync(file, JSON.stringify(settings, null, spaces));
+    await assert.rejects(alice.say(thread, [...TOKEN].reverse().join("")), /config-value/);
+  }
+});
+
+test("a registry login in compact Docker config counts", () => {
+  const home = dir();
+  mkdirSync(join(home, ".docker"));
+  const auth = Buffer.from(`alice:${TOKEN}`).toString("base64");
+  writeFileSync(join(home, ".docker/config.json"), JSON.stringify({ auths: { "registry.example.org": { auth } } }));
+  const g = guardOn({ env: { HOME: home }, cwd: null });
+  assert.ok(g.check({ text: auth }).some((f) => f.rule === "home:~/.docker/config.json"));
+});
+
+test("a registry-scoped token in .npmrc counts, but a registry address does not", () => {
+  const home = dir();
+  writeFileSync(join(home, ".npmrc"), `registry=https://registry.example.org/\n//registry.example.org:8080/team/:_authToken=${TOKEN}\n//registry.npmjs.org/:_authToken=\${NPM_TOKEN}\n`);
+  const g = guardOn({ env: { HOME: home }, cwd: null });
+  assert.deepEqual(g.check({ text: "https://registry.example.org/" }), []);
+  assert.deepEqual(g.check({ text: "Set ${NPM_TOKEN} in CI" }), []);
+  assert.ok(g.check({ text: TOKEN }).some((f) => f.rule === "home:~/.npmrc"));
+});
+
+test("a stray percent sign in .git-credentials does not stop the guard", () => {
+  const home = dir();
+  writeFileSync(join(home, ".git-credentials"), `https://me:price%cut123@one.test\nhttps://me:${TOKEN}@two.test\n`);
+  const g = guardOn({ env: { HOME: home }, cwd: null });
+  assert.deepEqual(g.check({ text: "hello" }), []);
+  for (const text of ["price%cut123", TOKEN]) assert.ok(g.check({ text }).some((f) => f.rule === "home:~/.git-credentials"));
+});
+
 test("sentences, words and test data in config files are not secrets", async () => {
   const repo = join(dir(), "app");
   mkdirSync(join(repo, ".git"), { recursive: true });
