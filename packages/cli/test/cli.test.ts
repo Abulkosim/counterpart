@@ -3,7 +3,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandHelp } from "../src/help.ts";
@@ -26,6 +26,22 @@ const cli = (args: string[], env: Record<string, string> = {}): { code: number; 
 };
 let full: string | undefined;
 const usage = (): string => (full ??= cli(["help"]).out);
+
+test("install.sh keeps the checkout path literal in the cpart command", () => {
+  const root = tmp();
+  const repo = join(root, "Sam's $project");
+  const bin = join(root, "bin");
+  mkdirSync(join(repo, "packages/cli/src"), { recursive: true });
+  mkdirSync(bin);
+  copyFileSync(join(import.meta.dirname, "../../../install.sh"), join(repo, "install.sh"));
+  writeFileSync(join(repo, "packages/cli/src/main.ts"), "console.log(process.argv[2])\n");
+  writeFileSync(join(bin, "pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const env = { PATH: `${bin}:${process.env.PATH}`, CPART_BIN_DIR: bin, project: "other" };
+  execFileSync("sh", ["./install.sh"], { cwd: repo, env });
+  const r = spawnSync(join(bin, "cpart"), ["two words"], { env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, "two words\n");
+});
 
 test("each main command has its own help, with the flags a new person needs", () => {
   const setup = cli(["setup", "--help"]).out;
