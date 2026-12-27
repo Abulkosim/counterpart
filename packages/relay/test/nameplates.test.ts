@@ -166,8 +166,10 @@ test("limits count per root key: many free device credentials do not add claims 
     }
   }
   // Ten claims an hour for the root key, and a miss counts double: at most
-  // five numbers were tried, not a hundred.
-  assert.ok(codes.filter((c) => c !== "rate_limited").length <= 5, codes.join(","));
+  // five wrong numbers were tried, not a hundred. A hit on the honest code
+  // counts once, so it can add one more reply.
+  assert.ok(codes.filter((c) => c === "nameplate_unknown").length <= 5, codes.join(","));
+  assert.ok(codes.filter((c) => c !== "rate_limited").length <= 6, codes.join(","));
   // So the honest code is still free for the real joiner, unless it was among
   // the first few numbers.
   const joiner = await login(r);
