@@ -120,6 +120,7 @@ export class PairingStore {
   // (rate limited, relay unreachable) leaves the code usable.
   requestJoin(code: PairCode, name: string, relay: string): string {
     checkName(name);
+    if (code.relay !== undefined && code.relay !== relay) throw new Error("the code must name your home relay exactly. Nothing was paired. Ask for a long invite instead: cpart invite <your name> --long");
     const words = code.words.join("-");
     const hash = codeHash(relay, code.nameplate, words);
     const id = randomId();
