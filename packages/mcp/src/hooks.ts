@@ -329,9 +329,9 @@ export async function runHook(event: HookEvent, input: HookInput, opts: HookOpti
     const tellWaiting = (): { context: string; human: string } | null => {
       const t = now();
       const mine = new Set(state.rows(session).map((r) => r.thread));
-      const list = waiting.filter((u) => !mine.has(u.thread));
       const told = state.waitingTold(session);
-      if (!list.some((u) => (told.get(u.thread) ?? 0) < u.lastOrd)) return null;
+      const list = waiting.filter((u) => !mine.has(u.thread) && (told.get(u.thread) ?? 0) < u.lastOrd);
+      if (!list.length) return null;
       if (told.size > 0 && t - state.lastWaiting(session) < WAITING_EVERY) return null;
       const n = waitingNotice(list, t);
       if (n) state.toldWaiting(session, list, t);

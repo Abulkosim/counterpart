@@ -376,6 +376,8 @@ test("a thread id the contact chose reaches a session only as its first 8 charac
   await until("the reply at bob", () => s.bob.unanswered().some((u) => u.thread === s.thread));
   s.clock.t += 11 * 60_000;
   const next = ctx(await s.hook("prompt", { session_id: "fresh-id" }));
+  assert.match(next, /^Counterpart: alice wrote in 1 thread /);
+  assert.ok(!next.includes(id.slice(0, 8)), "no new messages in the first thread");
   assert.match(next, new RegExp(`- alice, thread ${s.thread}: 1 message, .* To read it: counterpart_read_thread with thread="${s.thread}" and after=\\d+`));
   assert.ok(!next.includes("TEXTMARK") && !next.includes("IMPORTANT_"));
 });

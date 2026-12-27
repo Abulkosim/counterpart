@@ -22,7 +22,8 @@ if [ -n "$DIR" ] && [ -f "$DIR/packages/cli/src/main.ts" ]; then
   pnpm install --prod --frozen-lockfile
   BIN=${CPART_BIN_DIR:-$HOME/.local/bin}
   mkdir -p "$BIN"
-  printf '#!/bin/sh\nexec node "%s/packages/cli/src/main.ts" "$@"\n' "$DIR" >"$BIN/cpart"
+  ENTRY=$(printf '%s\n' "$DIR/packages/cli/src/main.ts" | sed 's/["\\$`]/\\&/g')
+  printf '#!/bin/sh\nexec node "%s" "$@"\n' "$ENTRY" >"$BIN/cpart"
   chmod +x "$BIN/cpart"
   echo "Installed $BIN/cpart, running from $DIR"
 else
