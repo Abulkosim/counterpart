@@ -186,9 +186,9 @@ export class Ctx {
   private cleanup: (() => unknown)[] = [];
 
   // With a passphrase the person can approve contracts. The key derivation is kept cheap: these are tests.
-  async person(opts: { relay?: string; now?: () => number; passphrase?: string } = {}): Promise<Counterpart> {
+  async person(opts: { relay?: string; now?: () => number; passphrase?: string; receiptDelayMs?: number } = {}): Promise<Counterpart> {
     const home = this.dir();
-    const node = await Counterpart.init(home, { relay: opts.relay ?? PLACEHOLDER_RELAY, ...(opts.now ? { now: opts.now } : {}), ...(opts.passphrase ? { passphrase: opts.passphrase, logN: 14 } : {}) });
+    const node = await Counterpart.init(home, { relay: opts.relay ?? PLACEHOLDER_RELAY, receiptDelayMs: opts.receiptDelayMs, ...(opts.now ? { now: opts.now } : {}), ...(opts.passphrase ? { passphrase: opts.passphrase, logN: 14 } : {}) });
     this.cleanup.push(() => {
       try {
         node.close();

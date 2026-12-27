@@ -10,9 +10,11 @@ const challenge = (c: EvilConn): void => c.send({ t: "challenge", nonce: randomI
 // Bob's daemon dials a relay the attacker runs. Alice and the thread were set up beforehand.
 async function wired(ctx: Ctx, onConn: (c: EvilConn) => void = greet, opts: Parameters<Ctx["evilRelay"]>[1] = {}): Promise<{ evil: EvilRelay; bob: Counterpart; alice: Counterpart; thread: string }> {
   const evil = await ctx.evilRelay(onConn, opts);
-  const bob = await ctx.person({ relay: evil.url });
+  const bob = await ctx.person({ relay: evil.url, receiptDelayMs: 0 });
   const alice = await ctx.contact(bob, "alice");
   const thread = await ctx.thread(alice, "them", bob);
+  assert.equal(await bob.sendReceipts(), 1);
+  assert.deepEqual((await ctx.carry(bob, alice)).map((v) => v.result), ["control"]);
   return { evil, bob, alice, thread };
 }
 const talk = (alice: Counterpart, bob: Counterpart, thread: string, text: string, seq: number): Promise<Wire> => send(alice, bob, event(alice, thread, "talk.posted", { text }, seq));
